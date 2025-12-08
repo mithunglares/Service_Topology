@@ -61,6 +61,20 @@ const NODE_COLORS = [
   "#06b6d4", "#3b82f6", "#a855f7", "#14b8a6", "#f97316"
 ];
 
+const injectTimeframe = (query: string, timeframe: string) => {
+  // Check if timeframe already exists
+  if (query.includes("from:") || query.includes("from :")) return query;
+  
+  // Find first fetch statement and inject timeframe right after it
+  const fetchRegex = /(fetch\s+[\w.]+)/i;
+  const match = query.match(fetchRegex);
+  
+  if (!match) return query;
+  
+  // Insert timeframe immediately after fetch statement
+  return query.replace(fetchRegex, `$1, from: now()-${timeframe}`);
+};
+
 const getStatusColor = (status: string, theme: string) => {
   const isDark = theme === "dark";
   switch (status) {
@@ -97,16 +111,31 @@ export const Home = () => {
   const [loadingTopology, setLoadingTopology] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [topology, setTopology] = useState<TopologyData>({ upstream: [], downstream: [] });
+  
+  const [customQuery, setCustomQuery] = useState(DQL_QUERY_SERVICES);
+  const [appliedQuery, setAppliedQuery] = useState(DQL_QUERY_SERVICES);
+  const [timeframe, setTimeframe] = useState("2h");
+  const [appliedTimeframe, setAppliedTimeframe] = useState("2h");
+  
+  const timeframeOptions = ["15m", "1h", "2h", "6h", "12h", "24h"];
+
+  const handleRunQuery = () => {
+    setAppliedQuery(customQuery);
+    setAppliedTimeframe(timeframe);
+  };
 
   // Fetch all services NOT calling IDP
   useEffect(() => {
     const fetchServices = async () => {
       try {
         setLoading(true);
+        setError(null);
+        
+        const finalQuery = injectTimeframe(appliedQuery, appliedTimeframe);
         
         const result = await queryExecutionClient.queryExecute({ 
           body: { 
-            query: DQL_QUERY_SERVICES,
+            query: finalQuery,
             requestTimeoutMilliseconds: 60000,
             fetchTimeoutSeconds: 60
           } 
@@ -125,6 +154,9 @@ export const Home = () => {
             }));
             
             setServices(serviceData);
+            if (serviceData.length > 0 && !selectedService) {
+              setSelectedService(serviceData[0]);
+            }
           } else {
             setError(`Query succeeded but returned ${result.result?.records?.length || 0} records`);
           }
@@ -142,7 +174,7 @@ export const Home = () => {
     };
 
     fetchServices();
-  }, []);
+  }, [appliedQuery, appliedTimeframe]);
 
   // Fetch topology when service is selected
   useEffect(() => {
@@ -157,11 +189,13 @@ export const Home = () => {
         
         // Upstream services (services calling this one) - INCOMING calls
         // fromRelationship = services that have a relationship FROM them TO this service (they call this)
-        const upstreamQuery = `fetch dt.entity.service | filter in(id, classicEntitySelector("""type(SERVICE), fromRelationship.calls(entityId("${selectedService.entityId!}"))""")) | fields id, entity.name | limit 100`;
+        const upstreamBaseQuery = `fetch dt.entity.service | filter in(id, classicEntitySelector("""type(SERVICE), fromRelationship.calls(entityId("${selectedService.entityId!}"))""")) | fields id, entity.name | limit 100`;
+        const upstreamQuery = injectTimeframe(upstreamBaseQuery, appliedTimeframe);
         
         // Downstream services (services called by this one) - OUTGOING calls  
         // toRelationship = services that have a relationship TO them FROM this service (this calls them)
-        const downstreamQuery = `fetch dt.entity.service | filter in(id, classicEntitySelector("""type(SERVICE), toRelationship.calls(entityId("${selectedService.entityId!}"))""")) | fields id, entity.name | limit 100`;
+        const downstreamBaseQuery = `fetch dt.entity.service | filter in(id, classicEntitySelector("""type(SERVICE), toRelationship.calls(entityId("${selectedService.entityId!}"))""")) | fields id, entity.name | limit 100`;
+        const downstreamQuery = injectTimeframe(downstreamBaseQuery, appliedTimeframe);
 
         const [upstreamResult, downstreamResult] = await Promise.all([
           queryExecutionClient.queryExecute({
@@ -214,7 +248,7 @@ export const Home = () => {
     };
 
     fetchTopology();
-  }, [selectedService]);
+  }, [selectedService, appliedTimeframe]);
 
   // Generate topology nodes and edges
   const { nodes: topologyNodes, edges: topologyEdges } = useMemo(() => {
@@ -468,6 +502,71 @@ export const Home = () => {
           <Heading level={4}>Services ({services.length})</Heading>
           <Text style={{ fontSize: "12px", opacity: 0.7, marginTop: "4px" }}>
             Services NOT calling IDP on 443
+          </Text>
+        </div>
+        
+        {/* DQL Query Editor */}
+        <div style={{
+          padding: "16px",
+          borderBottom: theme === "dark" ? "1px solid #334155" : "1px solid #e2e8f0",
+        }}>
+          <Text style={{ fontSize: "12px", fontWeight: 600, marginBottom: "8px" }}>Custom DQL Query</Text>
+          <textarea
+            value={customQuery}
+            onChange={(e) => setCustomQuery(e.target.value)}
+            style={{
+              width: "100%",
+              minHeight: "120px",
+              padding: "10px",
+              fontSize: "11px",
+              fontFamily: "monospace",
+              borderRadius: "6px",
+              border: theme === "dark" ? "1px solid #334155" : "1px solid #cbd5e1",
+              background: theme === "dark" ? "#0f172a" : "#ffffff",
+              color: theme === "dark" ? "#f1f5f9" : "#1e293b",
+              resize: "vertical",
+            }}
+          />
+          
+          <div style={{ display: "flex", gap: "8px", marginTop: "12px", alignItems: "flex-end" }}>
+            <div style={{ flex: 1 }}>
+              <Text style={{ fontSize: "11px", fontWeight: 600, marginBottom: "4px" }}>Timeframe</Text>
+              <select
+                value={timeframe}
+                onChange={(e) => setTimeframe(e.target.value)}
+                style={{
+                  width: "100%",
+                  padding: "8px",
+                  borderRadius: "6px",
+                  border: theme === "dark" ? "1px solid #334155" : "1px solid #cbd5e1",
+                  background: theme === "dark" ? "#0f172a" : "#ffffff",
+                  color: theme === "dark" ? "#f1f5f9" : "#1e293b",
+                }}
+              >
+                {timeframeOptions.map(opt => (
+                  <option key={opt} value={opt}>Last {opt}</option>
+                ))}
+              </select>
+            </div>
+            <button
+              onClick={handleRunQuery}
+              disabled={loading}
+              style={{
+                padding: "8px 16px",
+                borderRadius: "6px",
+                border: "none",
+                background: loading ? "#64748b" : "#6366f1",
+                color: "#ffffff",
+                fontWeight: 600,
+                cursor: loading ? "not-allowed" : "pointer",
+                fontSize: "13px",
+              }}
+            >
+              {loading ? "Running..." : "Run Query"}
+            </button>
+          </div>
+          <Text style={{ fontSize: "10px", opacity: 0.6, marginTop: "6px" }}>
+            Timeframe auto-appends to fetch statement
           </Text>
         </div>
         
