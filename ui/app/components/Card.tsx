@@ -1,7 +1,5 @@
 import Borders from "@dynatrace/strato-design-tokens/borders";
-import BoxShadows from "@dynatrace/strato-design-tokens/box-shadows";
-import Colors from "@dynatrace/strato-design-tokens/colors";
-import { Flex } from "@dynatrace/strato-components/layouts";
+import { Surface, Flex } from "@dynatrace/strato-components/layouts";
 import { Link } from "@dynatrace/strato-components/typography";
 import { Link as RouterLink } from "react-router-dom";
 import React from "react";
@@ -26,19 +24,16 @@ export const Card = ({ href, inAppLink, imgSrc, name }: CardProps) => {
   );
 
   return (
-    <Flex
-      flexDirection="column"
-      alignItems="center"
-      justifyContent="center"
-      gap={24}
+    <Surface
+      elevation="raised"
       style={{
         width: "210px",
         height: "210px",
         textAlign: "center",
-        border: `${Colors.Border.Neutral.Default}`,
         borderRadius: `${Borders.Radius.Container.Default}`,
-        background: `${Colors.Background.Surface.Default}`,
-        boxShadow: `${BoxShadows.Surface.Raised.Rest}`,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
       }}
     >
       {/* An in-app link needs to be handled by react-router to avoid full page reloads */}
@@ -51,6 +46,6 @@ export const Card = ({ href, inAppLink, imgSrc, name }: CardProps) => {
           {content}
         </Link>
       )}
-    </Flex>
+    </Surface>
   );
 };

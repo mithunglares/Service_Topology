@@ -1,15 +1,24 @@
 {
   "$schema": "./.dt-app/app.config.schema.json",
-  "environmentUrl": "https://yesbank.apps.dynatrace.com/",
+  "environmentUrl": "https://infosys.apps.dynatrace.com/",
   "app": {
     "name": "ServiceTopology",
     "version": "0.1.0",
     "description": "A starting project with routing, fetching data, and charting",
     "id": "my.service.topology",
     "scopes": [
-      { "name": "storage:logs:read", "comment": "default template" },
-      { "name": "storage:buckets:read", "comment": "default template" },
-      { "name": "storage:entities:read", "comment": "Read service entities" }
+      {
+        "name": "storage:logs:read",
+        "comment": "default template"
+      },
+      {
+        "name": "storage:buckets:read",
+        "comment": "default template"
+      },
+      {
+        "name": "storage:entities:read",
+        "comment": "Read service entities"
+      }
     ]
   }
 }

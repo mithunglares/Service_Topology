@@ -15,10 +15,14 @@ import ReactFlow, {
 import "reactflow/dist/style.css";
 
 import { useCurrentTheme } from "@dynatrace/strato-components/core";
-import {
-  Heading,
-  Text,
-} from "@dynatrace/strato-components/typography";
+import { Surface, Flex } from "@dynatrace/strato-components/layouts";
+import { Button } from "@dynatrace/strato-components/buttons";
+import { ProgressCircle } from "@dynatrace/strato-components/content";
+import { Heading, Text } from "@dynatrace/strato-components/typography";
+import { Select } from "@dynatrace/strato-components-preview/forms";
+import { CodeEditor } from "@dynatrace/strato-components-preview/editors";
+import { FormField, Label } from "@dynatrace/strato-components-preview/forms";
+import Colors from "@dynatrace/strato-design-tokens/colors";
 import { queryExecutionClient } from "@dynatrace-sdk/client-query";
 
 interface Service {
@@ -57,20 +61,20 @@ fetch dt.entity.service
 `;
 
 const NODE_COLORS = [
-  "#6366f1", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981", 
+  "#6366f1", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981",
   "#06b6d4", "#3b82f6", "#a855f7", "#14b8a6", "#f97316"
 ];
 
 const injectTimeframe = (query: string, timeframe: string) => {
   // Check if timeframe already exists
   if (query.includes("from:") || query.includes("from :")) return query;
-  
+
   // Find first fetch statement and inject timeframe right after it
   const fetchRegex = /(fetch\s+[\w.]+)/i;
   const match = query.match(fetchRegex);
-  
+
   if (!match) return query;
-  
+
   // Insert timeframe immediately after fetch statement
   return query.replace(fetchRegex, `$1, from: now()-${timeframe}`);
 };
@@ -95,8 +99,8 @@ const getNodeStyle = (status: string, theme: string) => ({
   borderRadius: "12px",
   padding: "16px 20px",
   minWidth: "180px",
-  boxShadow: theme === "dark" 
-    ? "0 4px 12px rgba(0, 0, 0, 0.5)" 
+  boxShadow: theme === "dark"
+    ? "0 4px 12px rgba(0, 0, 0, 0.5)"
     : "0 4px 12px rgba(0, 0, 0, 0.15)",
   color: theme === "dark" ? "#f1f5f9" : "#1e293b",
   fontSize: "14px",
@@ -111,12 +115,12 @@ export const Home = () => {
   const [loadingTopology, setLoadingTopology] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [topology, setTopology] = useState<TopologyData>({ upstream: [], downstream: [] });
-  
+
   const [customQuery, setCustomQuery] = useState(DQL_QUERY_SERVICES);
   const [appliedQuery, setAppliedQuery] = useState(DQL_QUERY_SERVICES);
   const [timeframe, setTimeframe] = useState("2h");
   const [appliedTimeframe, setAppliedTimeframe] = useState("2h");
-  
+
   const timeframeOptions = ["15m", "1h", "2h", "6h", "12h", "24h"];
 
   const handleRunQuery = () => {
@@ -130,19 +134,19 @@ export const Home = () => {
       try {
         setLoading(true);
         setError(null);
-        
+
         const finalQuery = injectTimeframe(appliedQuery, appliedTimeframe);
-        
-        const result = await queryExecutionClient.queryExecute({ 
-          body: { 
+
+        const result = await queryExecutionClient.queryExecute({
+          body: {
             query: finalQuery,
             requestTimeoutMilliseconds: 60000,
             fetchTimeoutSeconds: 60
-          } 
+          }
         });
-        
+
         console.log("Services query result:", result);
-        
+
         if (result.state === "SUCCEEDED") {
           if (result.result?.records && result.result.records.length > 0) {
             const serviceData: Service[] = result.result.records.map((record: any, index: number) => ({
@@ -152,7 +156,7 @@ export const Home = () => {
               type: "Service",
               status: "healthy" as const,
             }));
-            
+
             setServices(serviceData);
             if (serviceData.length > 0 && !selectedService) {
               setSelectedService(serviceData[0]);
@@ -186,12 +190,12 @@ export const Home = () => {
     const fetchTopology = async () => {
       try {
         setLoadingTopology(true);
-        
+
         // Upstream services (services calling this one) - INCOMING calls
         // fromRelationship = services that have a relationship FROM them TO this service (they call this)
         const upstreamBaseQuery = `fetch dt.entity.service | filter in(id, classicEntitySelector("""type(SERVICE), fromRelationship.calls(entityId("${selectedService.entityId!}"))""")) | fields id, entity.name | limit 100`;
         const upstreamQuery = injectTimeframe(upstreamBaseQuery, appliedTimeframe);
-        
+
         // Downstream services (services called by this one) - OUTGOING calls  
         // toRelationship = services that have a relationship TO them FROM this service (this calls them)
         const downstreamBaseQuery = `fetch dt.entity.service | filter in(id, classicEntitySelector("""type(SERVICE), toRelationship.calls(entityId("${selectedService.entityId!}"))""")) | fields id, entity.name | limit 100`;
@@ -264,80 +268,95 @@ export const Home = () => {
       id: "center",
       type: "default",
       position: { x: 400, y: 300 },
-      data: { 
+      data: {
         label: (
-          <div style={{ 
-            textAlign: "center", 
-            padding: "4px",
-            maxWidth: "180px",
-            overflow: "hidden"
+          <div style={{
+            textAlign: "center",
+            padding: "8px",
           }}>
-            <div style={{ 
-              fontWeight: 700, 
-              fontSize: "14px", 
-              marginBottom: "4px", 
-              color: "#ffffff",
+            <div style={{
+              fontSize: "10px",
+              fontWeight: 500,
+              letterSpacing: "0.5px",
+              marginBottom: "6px",
+              opacity: 0.8,
+              textTransform: "uppercase",
+            }}>
+              ● SELECTED SERVICE
+            </div>
+            <div style={{
+              fontWeight: 600,
+              fontSize: "14px",
+              lineHeight: "1.4",
               wordWrap: "break-word",
-              lineHeight: "1.3"
             }}>
               {selectedService.name}
             </div>
-            <div style={{ fontSize: "10px", opacity: 0.9, color: "#e0e0e0" }}>SELECTED</div>
           </div>
         )
       },
       style: {
-        background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-        border: "3px solid #fff",
-        borderRadius: "16px",
-        padding: "16px 20px",
+        background: theme === "dark" ? "#1e3a5f" : "#e0f2fe",
+        border: theme === "dark" ? "2px solid #3b82f6" : "2px solid #0284c7",
+        borderRadius: "12px",
+        padding: "12px 16px",
         minWidth: "200px",
-        maxWidth: "220px",
-        color: "#fff",
-        boxShadow: "0 10px 40px rgba(102, 126, 234, 0.4)",
+        maxWidth: "240px",
+        color: theme === "dark" ? "#f0f9ff" : "#0c4a6e",
+        boxShadow: theme === "dark"
+          ? "0 8px 32px rgba(59, 130, 246, 0.3)"
+          : "0 8px 32px rgba(2, 132, 199, 0.2)",
       },
     });
 
     // Upstream services (calling this service)
     topology.upstream.forEach((service, index) => {
       const angle = (Math.PI * 1.5) + (index * (Math.PI / Math.max(topology.upstream.length, 1)));
-      const radius = 250;
+      const radius = 280;
       const x = 400 + radius * Math.cos(angle);
       const y = 300 + radius * Math.sin(angle);
-      const color = NODE_COLORS[index % NODE_COLORS.length];
 
       nodes.push({
         id: `upstream-${index}`,
         type: "default",
-        position: { x: x - 90, y: y - 40 },
-        data: { 
+        position: { x: x - 90, y: y - 35 },
+        data: {
           label: (
-            <div style={{ 
-              color: "#ffffff", 
-              fontWeight: 600, 
-              fontSize: "12px", 
+            <div style={{
+              padding: "4px",
               textAlign: "center",
-              wordWrap: "break-word",
-              lineHeight: "1.3",
-              maxWidth: "160px",
-              overflow: "hidden"
             }}>
-              {service.name}
+              <div style={{
+                fontSize: "9px",
+                fontWeight: 500,
+                letterSpacing: "0.3px",
+                marginBottom: "4px",
+                opacity: 0.7,
+              }}>
+                ↓ CALLS THIS
+              </div>
+              <div style={{
+                fontWeight: 600,
+                fontSize: "12px",
+                lineHeight: "1.3",
+                wordWrap: "break-word",
+              }}>
+                {service.name}
+              </div>
             </div>
           )
         },
         style: {
-          background: `linear-gradient(135deg, ${color}dd 0%, ${color}99 100%)`,
-          border: `2px solid ${color}`,
-          borderRadius: "12px",
-          padding: "12px 14px",
+          background: theme === "dark" ? "#14532d" : "#dcfce7",
+          border: theme === "dark" ? "2px solid #22c55e" : "2px solid #16a34a",
+          borderRadius: "10px",
+          padding: "10px 14px",
           minWidth: "180px",
-          maxWidth: "180px",
-          minHeight: "60px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          boxShadow: `0 4px 15px ${color}40`,
+          maxWidth: "200px",
+          color: theme === "dark" ? "#f0fdf4" : "#14532d",
+          boxShadow: theme === "dark"
+            ? "0 4px 16px rgba(34, 197, 94, 0.25)"
+            : "0 4px 16px rgba(22, 163, 74, 0.15)",
         },
       });
 
@@ -346,59 +365,76 @@ export const Home = () => {
         source: `upstream-${index}`,
         target: "center",
         animated: true,
-        style: { stroke: color, strokeWidth: 3 },
+        style: {
+          stroke: theme === "dark" ? "#22c55e" : "#16a34a",
+          strokeWidth: 2
+        },
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: color,
-          width: 25,
-          height: 25,
+          color: theme === "dark" ? "#22c55e" : "#16a34a",
+          width: 12,
+          height: 12,
         },
-        label: "incoming call",
-        labelStyle: { fill: color, fontWeight: 600, fontSize: 11 },
-        labelBgStyle: { fill: theme === "dark" ? "#1e293b" : "#fff", fillOpacity: 0.9 },
+        labelStyle: {
+          fill: theme === "dark" ? "#86efac" : "#166534",
+          fontWeight: 500,
+          fontSize: 10
+        },
+        labelBgStyle: {
+          fill: theme === "dark" ? "#1e293b" : "#ffffff",
+          fillOpacity: 0.9
+        },
       });
     });
 
     // Downstream services (called by this service)
     topology.downstream.forEach((service, index) => {
       const angle = (Math.PI * 0.5) + (index * (Math.PI / Math.max(topology.downstream.length, 1)));
-      const radius = 250;
+      const radius = 280;
       const x = 400 + radius * Math.cos(angle);
       const y = 300 + radius * Math.sin(angle);
-      const color = NODE_COLORS[(index + 5) % NODE_COLORS.length];
 
       nodes.push({
         id: `downstream-${index}`,
         type: "default",
-        position: { x: x - 90, y: y - 40 },
-        data: { 
+        position: { x: x - 90, y: y - 35 },
+        data: {
           label: (
-            <div style={{ 
-              color: "#ffffff", 
-              fontWeight: 600, 
-              fontSize: "12px", 
+            <div style={{
+              padding: "4px",
               textAlign: "center",
-              wordWrap: "break-word",
-              lineHeight: "1.3",
-              maxWidth: "160px",
-              overflow: "hidden"
             }}>
-              {service.name}
+              <div style={{
+                fontSize: "9px",
+                fontWeight: 500,
+                letterSpacing: "0.3px",
+                marginBottom: "4px",
+                opacity: 0.7,
+              }}>
+                ↑ CALLED BY THIS
+              </div>
+              <div style={{
+                fontWeight: 600,
+                fontSize: "12px",
+                lineHeight: "1.3",
+                wordWrap: "break-word",
+              }}>
+                {service.name}
+              </div>
             </div>
           )
         },
         style: {
-          background: `linear-gradient(135deg, ${color}dd 0%, ${color}99 100%)`,
-          border: `2px solid ${color}`,
-          borderRadius: "12px",
-          padding: "12px 14px",
+          background: theme === "dark" ? "#451a03" : "#fef3c7",
+          border: theme === "dark" ? "2px solid #f59e0b" : "2px solid #d97706",
+          borderRadius: "10px",
+          padding: "10px 14px",
           minWidth: "180px",
-          maxWidth: "180px",
-          minHeight: "60px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          boxShadow: `0 4px 15px ${color}40`,
+          maxWidth: "200px",
+          color: theme === "dark" ? "#fef3c7" : "#78350f",
+          boxShadow: theme === "dark"
+            ? "0 4px 16px rgba(245, 158, 11, 0.25)"
+            : "0 4px 16px rgba(217, 119, 6, 0.15)",
         },
       });
 
@@ -407,16 +443,25 @@ export const Home = () => {
         source: "center",
         target: `downstream-${index}`,
         animated: true,
-        style: { stroke: color, strokeWidth: 3 },
+        style: {
+          stroke: theme === "dark" ? "#f59e0b" : "#d97706",
+          strokeWidth: 2
+        },
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: color,
-          width: 25,
-          height: 25,
+          color: theme === "dark" ? "#f59e0b" : "#d97706",
+          width: 12,
+          height: 12,
         },
-        label: "outgoing call",
-        labelStyle: { fill: color, fontWeight: 600, fontSize: 11 },
-        labelBgStyle: { fill: theme === "dark" ? "#1e293b" : "#fff", fillOpacity: 0.9 },
+        labelStyle: {
+          fill: theme === "dark" ? "#fcd34d" : "#92400e",
+          fontWeight: 500,
+          fontSize: 10
+        },
+        labelBgStyle: {
+          fill: theme === "dark" ? "#1e293b" : "#ffffff",
+          fillOpacity: 0.9
+        },
       });
     });
 
@@ -439,140 +484,107 @@ export const Home = () => {
 
   if (loading) {
     return (
-      <div style={{ 
-        display: "flex", 
-        justifyContent: "center", 
-        alignItems: "center", 
-        height: "calc(100vh - 60px)",
-        background: theme === "dark" ? "#0f172a" : "#f8fafc",
-      }}>
-        <div style={{ textAlign: "center" }}>
-          <div style={{ 
-            width: "48px", 
-            height: "48px", 
-            border: "4px solid #1496ff", 
-            borderTopColor: "transparent",
-            borderRadius: "50%",
-            animation: "spin 1s linear infinite",
-            margin: "0 auto"
-          }} />
-          <Text style={{ marginTop: "16px" }}>Loading services from Dynatrace...</Text>
-          <style>{`
-            @keyframes spin {
-              to { transform: rotate(360deg); }
-            }
-          `}</style>
-        </div>
-      </div>
+      <Flex
+        justifyContent="center"
+        alignItems="center"
+        style={{ height: "calc(100vh - 60px)" }}
+      >
+        <Flex flexDirection="column" alignItems="center" gap={16}>
+          <ProgressCircle aria-label="Loading services" />
+          <Text>Loading services from Dynatrace...</Text>
+        </Flex>
+      </Flex>
     );
   }
 
   if (error) {
     return (
-      <div style={{ 
-        display: "flex", 
-        justifyContent: "center", 
-        alignItems: "center", 
-        height: "calc(100vh - 60px)",
-        background: theme === "dark" ? "#0f172a" : "#f8fafc",
-      }}>
-        <div style={{ textAlign: "center", color: "#ef4444" }}>
+      <Flex
+        justifyContent="center"
+        alignItems="center"
+        style={{ height: "calc(100vh - 60px)" }}
+      >
+        <Flex flexDirection="column" alignItems="center" gap={8}>
           <Heading level={4}>Error loading services</Heading>
-          <Text style={{ marginTop: "8px" }}>{error}</Text>
-        </div>
-      </div>
+          <Text>{error}</Text>
+        </Flex>
+      </Flex>
     );
   }
 
   return (
-    <div style={{ 
-      display: "flex", 
-      height: "calc(100vh - 60px)",
-      background: theme === "dark" ? "#0f172a" : "#f8fafc",
-    }}>
+    <Flex style={{ height: "calc(100vh - 60px)" }}>
       {/* Left Sidebar - Service List */}
-      <div style={{
-        width: "320px",
-        borderRight: theme === "dark" ? "1px solid #334155" : "1px solid #e2e8f0",
-        display: "flex",
-        flexDirection: "column",
-        background: theme === "dark" ? "#1e293b" : "#ffffff",
-      }}>
-        <div style={{ padding: "20px", borderBottom: theme === "dark" ? "1px solid #334155" : "1px solid #e2e8f0" }}>
+      <Surface
+        elevation="raised"
+        style={{
+          width: "320px",
+          borderRight: `1px solid ${Colors.Border.Neutral.Default}`,
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
+        <Flex
+          flexDirection="column"
+          gap={4}
+          style={{
+            padding: "20px",
+            borderBottom: `1px solid ${Colors.Border.Neutral.Default}`,
+          }}
+        >
           <Heading level={4}>Services ({services.length})</Heading>
-          <Text style={{ fontSize: "12px", opacity: 0.7, marginTop: "4px" }}>
+          <Text style={{ fontSize: "12px", opacity: 0.7 }}>
             Services NOT calling IDP on 443
           </Text>
-        </div>
-        
+        </Flex>
+
         {/* DQL Query Editor */}
-        <div style={{
-          padding: "16px",
-          borderBottom: theme === "dark" ? "1px solid #334155" : "1px solid #e2e8f0",
-        }}>
-          <Text style={{ fontSize: "12px", fontWeight: 600, marginBottom: "8px" }}>Custom DQL Query</Text>
-          <textarea
-            value={customQuery}
-            onChange={(e) => setCustomQuery(e.target.value)}
-            style={{
-              width: "100%",
-              minHeight: "120px",
-              padding: "10px",
-              fontSize: "11px",
-              fontFamily: "monospace",
-              borderRadius: "6px",
-              border: theme === "dark" ? "1px solid #334155" : "1px solid #cbd5e1",
-              background: theme === "dark" ? "#0f172a" : "#ffffff",
-              color: theme === "dark" ? "#f1f5f9" : "#1e293b",
-              resize: "vertical",
-            }}
-          />
-          
-          <div style={{ display: "flex", gap: "8px", marginTop: "12px", alignItems: "flex-end" }}>
-            <div style={{ flex: 1 }}>
-              <Text style={{ fontSize: "11px", fontWeight: 600, marginBottom: "4px" }}>Timeframe</Text>
-              <select
-                value={timeframe}
-                onChange={(e) => setTimeframe(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "8px",
-                  borderRadius: "6px",
-                  border: theme === "dark" ? "1px solid #334155" : "1px solid #cbd5e1",
-                  background: theme === "dark" ? "#0f172a" : "#ffffff",
-                  color: theme === "dark" ? "#f1f5f9" : "#1e293b",
-                }}
-              >
-                {timeframeOptions.map(opt => (
-                  <option key={opt} value={opt}>Last {opt}</option>
-                ))}
-              </select>
-            </div>
-            <button
-              onClick={handleRunQuery}
-              disabled={loading}
-              style={{
-                padding: "8px 16px",
-                borderRadius: "6px",
-                border: "none",
-                background: loading ? "#64748b" : "#6366f1",
-                color: "#ffffff",
-                fontWeight: 600,
-                cursor: loading ? "not-allowed" : "pointer",
-                fontSize: "13px",
-              }}
-            >
+        <Flex
+          flexDirection="column"
+          gap={12}
+          style={{
+            padding: "16px",
+            borderBottom: `1px solid ${Colors.Border.Neutral.Default}`,
+          }}
+        >
+          <FormField>
+            <Label>Custom DQL Query</Label>
+            <CodeEditor
+              value={customQuery}
+              onChange={(value) => setCustomQuery(value || "")}
+              language="other"
+              style={{ minHeight: "120px" }}
+            />
+          </FormField>
+
+          <Flex gap={8} alignItems="flex-end">
+            <Flex flexItem flexGrow={1} flexDirection="column">
+              <FormField>
+                <Label>Timeframe</Label>
+                <Select
+                  value={timeframe}
+                  onChange={(value) => setTimeframe(value as string)}
+                >
+                  {timeframeOptions.map((opt) => (
+                    <Select.Option key={opt} value={opt}>
+                      Last {opt}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </FormField>
+            </Flex>
+            <Button onClick={handleRunQuery} disabled={loading}>
               {loading ? "Running..." : "Run Query"}
-            </button>
-          </div>
-          <Text style={{ fontSize: "10px", opacity: 0.6, marginTop: "6px" }}>
+            </Button>
+          </Flex>
+          <Text style={{ fontSize: "10px", opacity: 0.6 }}>
             Timeframe auto-appends to fetch statement
           </Text>
-        </div>
-        
+        </Flex>
+
         {/* Scrollable Service List */}
-        <div style={{ 
-          flex: 1, 
+        <div style={{
+          flex: 1,
           overflowY: "auto",
           padding: "12px",
         }}>
@@ -598,9 +610,9 @@ export const Home = () => {
                 e.currentTarget.style.transform = "translateX(0)";
               }}
             >
-              <div style={{ 
-                display: "flex", 
-                justifyContent: "space-between", 
+              <div style={{
+                display: "flex",
+                justifyContent: "space-between",
                 alignItems: "center",
                 marginBottom: "6px"
               }}>
@@ -618,27 +630,29 @@ export const Home = () => {
             </div>
           ))}
         </div>
-      </div>
+      </Surface>
 
       {/* Right Side - Interactive Topology */}
-      <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-        <div style={{ 
-          padding: "20px", 
-          borderBottom: theme === "dark" ? "1px solid #334155" : "1px solid #e2e8f0",
-          background: theme === "dark" ? "#1e293b" : "#ffffff",
-        }}>
+      <Flex flexItem flexGrow={1} flexDirection="column">
+        <Surface
+          elevation="raised"
+          style={{
+            padding: "20px",
+            borderBottom: `1px solid ${Colors.Border.Neutral.Default}`,
+          }}
+        >
           <Heading level={4}>
             {selectedService ? `Topology for: ${selectedService.name}` : "Service Topology"}
           </Heading>
           <Text style={{ fontSize: "13px", opacity: 0.7, marginTop: "4px" }}>
-            {selectedService 
-              ? `Showing ${topology.upstream.length} incoming and ${topology.downstream.length} outgoing services` 
+            {selectedService
+              ? `Showing ${topology.upstream.length} incoming and ${topology.downstream.length} outgoing services`
               : "Select a service from the list to view its topology"}
           </Text>
-        </div>
+        </Surface>
 
         {/* Topology Canvas */}
-        <div style={{ flex: 1, position: "relative" }}>
+        <div style={{ flex: 1, position: "relative", height: "100%", minHeight: "400px" }}>
           {!selectedService ? (
             <div style={{
               display: "flex",
@@ -656,26 +670,16 @@ export const Home = () => {
               </div>
             </div>
           ) : loadingTopology ? (
-            <div style={{
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              height: "100%",
-              background: theme === "dark" ? "#0f172a" : "#f8fafc",
-            }}>
-              <div style={{ textAlign: "center" }}>
-                <div style={{ 
-                  width: "48px", 
-                  height: "48px", 
-                  border: "4px solid #667eea", 
-                  borderTopColor: "transparent",
-                  borderRadius: "50%",
-                  animation: "spin 1s linear infinite",
-                  margin: "0 auto"
-                }} />
-                <Text style={{ marginTop: "16px" }}>Loading topology...</Text>
-              </div>
-            </div>
+            <Flex
+              justifyContent="center"
+              alignItems="center"
+              style={{ height: "100%" }}
+            >
+              <Flex flexDirection="column" alignItems="center" gap={16}>
+                <ProgressCircle aria-label="Loading topology" />
+                <Text>Loading topology...</Text>
+              </Flex>
+            </Flex>
           ) : (
             <ReactFlow
               nodes={nodes}
@@ -684,24 +688,28 @@ export const Home = () => {
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
               fitView
-              fitViewOptions={{ padding: 0.2 }}
+              fitViewOptions={{ padding: 0.5, maxZoom: 0.8 }}
               style={{
                 background: theme === "dark" ? "#0f172a" : "#f8fafc",
               }}
             >
-              <Background 
-                color={theme === "dark" ? "#334155" : "#cbd5e1"} 
+              <Background
+                color={theme === "dark" ? "#334155" : "#cbd5e1"}
                 gap={20}
                 size={2}
               />
-              <Controls 
+              <Controls
                 style={{
                   background: theme === "dark" ? "#1e293b" : "#ffffff",
                   border: theme === "dark" ? "1px solid #334155" : "1px solid #e2e8f0",
                 }}
               />
-              <MiniMap 
-                nodeColor={() => "#667eea"}
+              <MiniMap
+                nodeColor={(node) => {
+                  if (node.id === 'center') return theme === "dark" ? "#3b82f6" : "#0284c7";
+                  if (node.id.startsWith('upstream')) return theme === "dark" ? "#22c55e" : "#16a34a";
+                  return theme === "dark" ? "#f59e0b" : "#d97706";
+                }}
                 style={{
                   background: theme === "dark" ? "#1e293b" : "#ffffff",
                   border: theme === "dark" ? "1px solid #334155" : "1px solid #e2e8f0",
@@ -713,16 +721,20 @@ export const Home = () => {
                   padding: "12px 16px",
                   borderRadius: "8px",
                   border: theme === "dark" ? "1px solid #334155" : "1px solid #e2e8f0",
-                  fontSize: "12px",
+                  fontSize: "11px",
                 }}>
-                  <div style={{ display: "flex", gap: "16px", alignItems: "center", flexDirection: "column" }}>
+                  <div style={{ display: "flex", gap: "12px", alignItems: "flex-start", flexDirection: "column" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <div style={{ width: "12px", height: "12px", borderRadius: "50%", background: "#667eea" }}></div>
-                      <Text>Incoming (calls this service)</Text>
+                      <div style={{ width: "14px", height: "14px", borderRadius: "4px", background: theme === "dark" ? "#3b82f6" : "#0284c7" }}></div>
+                      <Text style={{ fontSize: "11px" }}>Selected Service</Text>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <div style={{ width: "12px", height: "12px", borderRadius: "50%", background: "#10b981" }}></div>
-                      <Text>Outgoing (called by this service)</Text>
+                      <div style={{ width: "14px", height: "14px", borderRadius: "4px", background: theme === "dark" ? "#22c55e" : "#16a34a" }}></div>
+                      <Text style={{ fontSize: "11px" }}>Upstream (calls this)</Text>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <div style={{ width: "14px", height: "14px", borderRadius: "4px", background: theme === "dark" ? "#f59e0b" : "#d97706" }}></div>
+                      <Text style={{ fontSize: "11px" }}>Downstream (called by this)</Text>
                     </div>
                   </div>
                 </div>
@@ -730,7 +742,7 @@ export const Home = () => {
             </ReactFlow>
           )}
         </div>
-      </div>
-    </div>
+      </Flex>
+    </Flex>
   );
 };
