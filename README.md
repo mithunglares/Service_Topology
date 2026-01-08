@@ -1,49 +1,111 @@
-# Getting Started with your Dynatrace App
+# Service Topology Viewer
 
-This project was bootstrapped with Dynatrace App Toolkit.
+A Dynatrace App that visualizes service dependencies and topology using DQL queries and interactive ReactFlow diagrams.
 
-It uses React in combination with TypeScript, to provide great developer experience.
+![Dashboard](docs/dashboard.png)
+
+## Features
+
+### 🏠 Home Dashboard
+- **Overview Section**: Service counts, connections, upstream/downstream statistics with visual health indicators
+- **Quick Links**: Direct access to topology explorer, DQL queries, and Dynatrace services
+- **Footer**: Links to documentation, Dynatrace University, news, and community
+
+### 🔗 Topology Explorer
+- **Interactive Service Graph**: Visualize service relationships with ReactFlow
+- **Upstream/Downstream View**: See which services call your selected service and which services it calls
+- **Click-to-Navigate**: Click any service node to open it in Dynatrace Services app
+- **Service Selector**: Choose any service from the sidebar to explore its topology
+
+## Technology Stack
+
+- **Framework**: Dynatrace App Toolkit
+- **UI Components**: Strato Design System (`@dynatrace/strato-components`)
+- **Icons**: Strato Icons (`@dynatrace/strato-icons`)
+- **Data Fetching**: DQL via `@dynatrace-sdk/client-query`
+- **Navigation**: `@dynatrace-sdk/navigation` with Intent-based navigation
+- **Graph Visualization**: ReactFlow
+
+## Getting Started
+
+### Prerequisites
+- Node.js 18+
+- npm or yarn
+- Dynatrace environment with API access
+
+### Installation
+
+```bash
+# Install dependencies
+npm install
+
+# Start development server
+npm run start
+# or
+npx dt-app dev
+```
+
+### Deployment
+
+```bash
+# Build and deploy to Dynatrace
+npm run deploy
+```
 
 ## Available Scripts
 
-In the project directory, you can run:
+| Command | Description |
+|---------|-------------|
+| `npm run start` | Run app in development mode |
+| `npm run build` | Build for production |
+| `npm run deploy` | Build and deploy to Dynatrace environment |
+| `npm run uninstall` | Uninstall app from environment |
+| `npm run update` | Update Dynatrace packages |
 
-### `npm run start`
+## Project Structure
 
-Runs the app in the development mode. A new browser window with your running app will be automatically opened.
+```
+Service_Topology/
+├── ui/
+│   └── app/
+│       ├── App.tsx           # Main app with routing
+│       └── pages/
+│           ├── Dashboard.tsx # Home page with overview
+│           └── Topology.tsx  # Service topology viewer
+├── app.config.json           # App configuration
+└── package.json
+```
 
-Edit a component file in `ui` and save it. The page will reload when you make changes. You may also see any errors in the console.
+## DQL Queries Used
 
-### `npm run build`
+The app uses the following DQL queries to fetch service data:
 
-Builds the app for production to the `dist` folder. It correctly bundles your app in production mode and optimizes the build for the best performance.
+```dql
+-- Get all services
+FETCH dt.entity.service | fields entity.name, id
 
-### `npm run deploy`
+-- Get upstream services (services calling the selected service)
+FETCH dt.entity.service
+| FILTER id == "SERVICE-XXX"
+| EXPAND called_by = runs[dt.entity.service]
+| FILTER isNotNull(called_by)
+| fields entity.name, id, calls
 
-Builds the app and deploys it to the specified environment in `app.config.json`.
+-- Get downstream services (services called by the selected service)
+FETCH dt.entity.service
+| FILTER id == "SERVICE-XXX"
+| EXPAND calls_to = calls[dt.entity.service]
+| FILTER isNotNull(calls_to)
+| fields entity.name, id, calls
+```
 
-### `npm run uninstall
+## Learn More
 
-Uninstalls the app from the specified environment in `app.config.json`.
+- [Dynatrace Developer Portal](https://developer.dynatrace.com)
+- [Strato Design System](https://developer.dynatrace.com/design)
+- [DQL Documentation](https://docs.dynatrace.com/docs/platform/grail/dynatrace-query-language)
+- [ReactFlow](https://reactflow.dev/)
 
-### `npm run generate:function`
+## License
 
-Generates a new serverless function for your app in the `api` folder.
-
-### `npm run update`
-
-Updates @dynatrace-scoped packages to the latest version and applies automatic migrations.
-
-### `npm run info`
-
-Outputs the CLI and environment information.
-
-### `npm run help`
-
-Outputs help for the Dynatrace App Toolkit.
-
-## Learn more
-
-You can find more information on how to use all the features of the new Dynatrace Platform in [Dynatrace Developer](https://dt-url.net/developers).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
+This project is licensed under the MIT License.
