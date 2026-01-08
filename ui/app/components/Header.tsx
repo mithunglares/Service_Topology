@@ -10,6 +10,9 @@ export const Header = () => {
         <AppHeader.NavigationItem as={NavLink} to="/">
           Home
         </AppHeader.NavigationItem>
+        <AppHeader.NavigationItem as={NavLink} to="/topology">
+          Topology
+        </AppHeader.NavigationItem>
       </AppHeader.Navigation>
     </AppHeader>
   );

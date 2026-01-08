@@ -24,6 +24,7 @@ import { CodeEditor } from "@dynatrace/strato-components-preview/editors";
 import { FormField, Label } from "@dynatrace/strato-components-preview/forms";
 import Colors from "@dynatrace/strato-design-tokens/colors";
 import { queryExecutionClient } from "@dynatrace-sdk/client-query";
+import { sendIntent } from "@dynatrace-sdk/navigation";
 
 interface Service {
   id: string;
@@ -64,6 +65,13 @@ const NODE_COLORS = [
   "#6366f1", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981",
   "#06b6d4", "#3b82f6", "#a855f7", "#14b8a6", "#f97316"
 ];
+
+// Navigate to service explorer in the same window using Dynatrace intent system
+const openServiceExplorer = (entityId: string): void => {
+  // sendIntent navigates in the same window (not a new tab)
+  // dt.entity.service is the standard intent key for opening service entities
+  sendIntent({ "dt.entity.service": entityId });
+};
 
 const injectTimeframe = (query: string, timeframe: string) => {
   // Check if timeframe already exists
@@ -107,7 +115,7 @@ const getNodeStyle = (status: string, theme: string) => ({
   fontWeight: 500,
 });
 
-export const Home = () => {
+export const Topology = () => {
   const theme = useCurrentTheme();
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [services, setServices] = useState<Service[]>([]);
@@ -289,9 +297,27 @@ export const Home = () => {
               fontSize: "14px",
               lineHeight: "1.4",
               wordWrap: "break-word",
+              marginBottom: "8px",
             }}>
               {selectedService.name}
             </div>
+            <span
+              onClick={(e) => {
+                e.stopPropagation();
+                openServiceExplorer(selectedService.entityId || '');
+              }}
+              style={{
+                fontSize: "11px",
+                color: theme === "dark" ? "#93c5fd" : "#0369a1",
+                textDecoration: "none",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+                cursor: "pointer",
+              }}
+            >
+              View in Explorer →
+            </span>
           </div>
         )
       },
@@ -340,9 +366,27 @@ export const Home = () => {
                 fontSize: "12px",
                 lineHeight: "1.3",
                 wordWrap: "break-word",
+                marginBottom: "6px",
               }}>
                 {service.name}
               </div>
+              <span
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openServiceExplorer(service.entityId || '');
+                }}
+                style={{
+                  fontSize: "10px",
+                  color: theme === "dark" ? "#86efac" : "#166534",
+                  textDecoration: "none",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "3px",
+                  cursor: "pointer",
+                }}
+              >
+                View →
+              </span>
             </div>
           )
         },
@@ -418,9 +462,27 @@ export const Home = () => {
                 fontSize: "12px",
                 lineHeight: "1.3",
                 wordWrap: "break-word",
+                marginBottom: "6px",
               }}>
                 {service.name}
               </div>
+              <span
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openServiceExplorer(service.entityId || '');
+                }}
+                style={{
+                  fontSize: "10px",
+                  color: theme === "dark" ? "#fcd34d" : "#92400e",
+                  textDecoration: "none",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "3px",
+                  cursor: "pointer",
+                }}
+              >
+                View →
+              </span>
             </div>
           )
         },

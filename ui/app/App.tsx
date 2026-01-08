@@ -2,7 +2,8 @@ import React from "react";
 import { Route, Routes } from "react-router-dom";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Header } from "./components/Header";
-import { Home } from "./pages/Home";
+import { Dashboard } from "./pages/Dashboard";
+import { Topology } from "./pages/Topology";
 
 export const App = () => {
   return (
@@ -10,7 +11,8 @@ export const App = () => {
       <Header />
       <Flex flexItem flexGrow={1}>
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/topology" element={<Topology />} />
         </Routes>
       </Flex>
     </Flex>
